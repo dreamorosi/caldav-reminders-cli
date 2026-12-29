@@ -9,13 +9,13 @@ const MAX_OCTETS: usize = 75;
 
 /// One logical property line: `NAME;PARAM=value:VALUE`.
 ///
-/// `value` is stored in its escaped, on-the-wire form so unknown properties
-/// survive a read/write cycle byte for byte.
+/// `value` and the parameter values are stored in their on-the-wire form so
+/// unknown properties survive a read/write cycle byte for byte.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContentLine {
     /// Upper-case property name, e.g. `SUMMARY`.
     pub name: String,
-    /// Parameters in source order, names upper-cased.
+    /// Parameters in source order, names upper-cased, values still quoted.
     pub params: Vec<(String, String)>,
     /// Raw, still-escaped value.
     pub value: String,
@@ -43,16 +43,17 @@ impl ContentLine {
     /// Add a parameter, returning self for chaining.
     pub fn with_param(mut self, name: &str, value: &str) -> Self {
         self.params
-            .push((name.to_ascii_uppercase(), value.to_string()));
+            .push((name.to_ascii_uppercase(), quote_param_if_needed(value)));
         self
     }
 
-    /// Look up a parameter value, case-insensitively by name.
+    /// Look up a parameter value, case-insensitively by name, without the
+    /// quotes around a single quoted value.
     pub fn param(&self, name: &str) -> Option<&str> {
         self.params
             .iter()
             .find(|(key, _)| key.eq_ignore_ascii_case(name))
-            .map(|(_, value)| value.as_str())
+            .map(|(_, value)| strip_quotes(value))
     }
 
     /// The value with TEXT escaping removed.
@@ -109,10 +110,7 @@ impl ContentLine {
                     "iCalendar parameter at byte {start} is missing '='"
                 ))
             })?;
-            params.push((
-                key.to_ascii_uppercase(),
-                strip_quotes(raw_value).to_string(),
-            ));
+            params.push((key.to_ascii_uppercase(), raw_value.to_string()));
         }
 
         debug_assert_eq!(bytes[index], b':');
@@ -128,7 +126,7 @@ impl ContentLine {
         let mut out = String::with_capacity(self.name.len() + self.value.len() + 8);
         out.push_str(&self.name);
         for (key, value) in &self.params {
-            let _ = write!(out, ";{key}={}", quote_param_if_needed(value));
+            let _ = write!(out, ";{key}={value}");
         }
         out.push(':');
         out.push_str(&self.value);
@@ -400,6 +398,8 @@ mod tests {
             "DUE;VALUE=DATE:20260822",
             "X-VENDOR-THING;X-P=1:opaque",
             "DESCRIPTION:a\\,b\\;c",
+            "ATTENDEE;MEMBER=\"mailto:a@x\",\"mailto:b@x\":mailto:c@x",
+            "IMAGE;DISPLAY=BADGE,THUMBNAIL:http://example.com/a",
         ] {
             let parsed = ContentLine::parse(source).unwrap();
             assert_eq!(parsed.to_logical_line(), source, "{source}");
@@ -407,9 +407,12 @@ mod tests {
     }
 
     #[test]
-    fn requotes_parameters_that_need_it() {
+    fn quotes_parameters_that_need_it() {
         let parsed = ContentLine::parse("ATTACH;FMTTYPE=\"a;b\":x").unwrap();
         assert_eq!(parsed.to_logical_line(), "ATTACH;FMTTYPE=\"a;b\":x");
+        let built = ContentLine::raw("ATTACH", "x").with_param("FMTTYPE", "a;b");
+        assert_eq!(built.to_logical_line(), "ATTACH;FMTTYPE=\"a;b\":x");
+        assert_eq!(built.param("FMTTYPE"), Some("a;b"));
     }
 
     #[test]

@@ -126,9 +126,11 @@ pub struct Settings {
 impl Settings {
     /// The absolute collection URL.
     pub fn collection_url(&self) -> Result<Url> {
-        self.server_url
-            .join(&self.collection_path)
-            .map_err(|err| Error::config(format!("cannot build collection URL: {err}")))
+        // Not `join`: it reads `//host/` as another server, and the password
+        // would then be sent there.
+        let mut url = self.server_url.clone();
+        url.set_path(&self.collection_path);
+        Ok(url)
     }
 
     /// Keyring account name: unique per user and server.
@@ -827,6 +829,18 @@ keyring_backend = "auto"
             s.collection_url().unwrap().as_str(),
             "https://dav.example.com/u/tasks/"
         );
+    }
+
+    #[test]
+    fn a_collection_path_cannot_select_another_host() {
+        for path in ["//evil.example/tasks/", "/\\evil.example/tasks/"] {
+            let s = settings("https://dav.example.com", path, "alice").unwrap();
+            assert_eq!(
+                s.collection_url().unwrap().host_str(),
+                Some("dav.example.com"),
+                "{path}"
+            );
+        }
     }
 
     #[test]
