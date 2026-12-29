@@ -163,7 +163,7 @@ pub fn parse_multistatus(xml: &str) -> Result<Vec<Entry>> {
         match event {
             Event::Eof => break,
             Event::Start(start) => {
-                let name = local_name(start.local_name().as_ref());
+                let name = start.local_name().as_ref().to_ascii_lowercase();
                 let parent = stack.last().map(String::as_str).unwrap_or("");
                 match (parent, name.as_str()) {
                     (_, "multistatus") => saw_multistatus = true,
@@ -190,7 +190,7 @@ pub fn parse_multistatus(xml: &str) -> Result<Vec<Entry>> {
                 // and never enter the stack. `<getetag/>` inside a 404 group is
                 // the server saying the property is absent, which is already
                 // what a missing value means here.
-                let name = local_name(start.local_name().as_ref());
+                let name = start.local_name().as_ref().to_ascii_lowercase();
                 if name == "multistatus" {
                     saw_multistatus = true;
                 }
@@ -204,13 +204,7 @@ pub fn parse_multistatus(xml: &str) -> Result<Vec<Entry>> {
             }
             Event::Text(text) => {
                 if target != Target::None {
-                    let decoded = text.xml10_content().map_err(|_| {
-                        Error::server(format!(
-                            "the server's XML response is not valid UTF-8 at byte {}",
-                            reader.buffer_position()
-                        ))
-                    })?;
-                    buffer.push_str(&decoded);
+                    buffer.push_str(&text.xml10_content());
                 }
             }
             // quick-xml reports `&amp;` and `&#13;` as separate events so that
@@ -226,36 +220,26 @@ pub fn parse_multistatus(xml: &str) -> Result<Vec<Entry>> {
                     })?;
                     match resolved {
                         Some(ch) => buffer.push(ch),
-                        None => {
-                            let name = reference.decode().map_err(|_| {
-                                Error::server(format!(
-                                    "the server's XML response has an undecodable entity at \
-                                     byte {}",
-                                    reader.buffer_position()
-                                ))
-                            })?;
-                            match quick_xml::escape::resolve_predefined_entity(&name) {
-                                Some(text) => buffer.push_str(text),
-                                None => {
-                                    return Err(Error::server(format!(
-                                        "the server's XML response uses an entity that is not \
+                        None => match quick_xml::escape::resolve_predefined_entity(&reference) {
+                            Some(text) => buffer.push_str(text),
+                            None => {
+                                return Err(Error::server(format!(
+                                    "the server's XML response uses an entity that is not \
                                          predefined in XML, at byte {}",
-                                        reader.buffer_position()
-                                    )))
-                                }
+                                    reader.buffer_position()
+                                )))
                             }
-                        }
+                        },
                     }
                 }
             }
             Event::CData(data) => {
                 if target != Target::None {
-                    let decoded = String::from_utf8_lossy(data.as_ref()).to_string();
-                    buffer.push_str(&decoded);
+                    buffer.push_str(&data);
                 }
             }
             Event::End(end) => {
-                let name = local_name(end.local_name().as_ref());
+                let name = end.local_name().as_ref().to_ascii_lowercase();
                 stack.pop();
                 if let Some(entry) = current.as_mut() {
                     match (name.as_str(), target) {
@@ -303,10 +287,6 @@ pub fn parse_multistatus(xml: &str) -> Result<Vec<Entry>> {
         ));
     }
     Ok(entries)
-}
-
-fn local_name(bytes: &[u8]) -> String {
-    String::from_utf8_lossy(bytes).to_ascii_lowercase()
 }
 
 /// Escape text for inclusion in an XML element.
