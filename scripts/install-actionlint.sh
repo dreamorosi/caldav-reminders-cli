@@ -12,11 +12,11 @@
 
 set -euo pipefail
 
-ACTIONLINT_VERSION="1.7.7"
+ACTIONLINT_VERSION="1.7.12"
 
-# From actionlint_1.7.7_checksums.txt
-SHA256_arm64="401942f9c24ed71e4fe71b76c7d638f66d8633575c4016efd2977ce7c28317d0"
-SHA256_amd64="023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757"
+# From actionlint_1.7.12_checksums.txt
+SHA256_arm64="325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6"
+SHA256_amd64="8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
 
 main() {
   local install_dir arch expected archive workdir

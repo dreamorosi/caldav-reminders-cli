@@ -3,14 +3,14 @@
 
 `dist generate` writes .github/workflows/release.yml from dist-workspace.toml.
 Four things in that template are unsafe or incompatible with this repository and cannot be
-configured away in cargo-dist 0.32:
+configured away in cargo-dist 0.34:
 
 1. The whole workflow is granted `contents: write`, and every job — including
    the ones that download and run a remote installer script — is handed
    `GH_TOKEN`. `github-custom-job-permissions` only reaches user-defined
    publish jobs (the template ignores it for `plan`, `host`, and friends), and
    there is no option for the root `permissions` block. Verified against
-   cargo-dist 0.32.0.
+   cargo-dist 0.34.0.
 2. `dist` is installed with `curl ... | sh`, with no integrity check, in the
    same step environment as that token.
 3. Jobs that never touch the GitHub API still receive the token.
@@ -56,7 +56,7 @@ HEADER = """
 #   4. pass `--allow-dirty` to release commands because CI separately proves
 #      that the generated workflow plus this hardening has not drifted.
 #
-# cargo-dist 0.32 cannot express any of this: `github-custom-job-permissions`
+# cargo-dist 0.34 cannot express any of this: `github-custom-job-permissions`
 # is only consumed for user-defined publish jobs, and neither the root
 # `permissions` block nor the install command used by `plan` is configurable.
 #
@@ -114,7 +114,7 @@ PATCHES: list[Patch] = [
             "        # failing. otherwise `sh` won't catch that `curl` returned non-0\n"
             "        shell: bash\n"
             '        run: "curl --proto \'=https\' --tlsv1.2 -LsSf '
-            "https://github.com/axodotdev/cargo-dist/releases/download/v0.32.0/"
+            "https://github.com/axodotdev/cargo-dist/releases/download/v0.34.0/"
             'cargo-dist-installer.sh | sh"\n'
         ),
         after=verified_install(

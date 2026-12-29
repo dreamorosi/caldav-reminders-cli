@@ -384,14 +384,12 @@ fn has_absolute_trigger(alarm: &[ContentLine]) -> bool {
 
 /// `BEGIN:NAME` -> `NAME`.
 fn component_name(line: &str) -> Option<String> {
-    let rest = line.strip_prefix("BEGIN:").or_else(|| {
-        if line.len() > 6 && line[..6].eq_ignore_ascii_case("BEGIN:") {
-            Some(&line[6..])
-        } else {
-            None
-        }
-    })?;
-    Some(rest.trim().to_ascii_uppercase())
+    // `get` rather than indexing: byte 6 may fall inside a multi-byte character.
+    let prefix = line.get(..6)?;
+    if !prefix.eq_ignore_ascii_case("BEGIN:") {
+        return None;
+    }
+    Some(line[6..].trim().to_ascii_uppercase())
 }
 
 /// Consume lines up to the matching `END:NAME`, handling nesting.
@@ -960,6 +958,14 @@ END:VCALENDAR\r\n";
             .unwrap();
         assert_eq!(reminder.id, "x");
         assert_eq!(reminder.title, "y");
+    }
+
+    #[test]
+    fn multibyte_text_near_the_start_of_a_line_does_not_panic() {
+        let ics = "BEGIN:VCALENDAR\r\nBEGIN:VTODO\r\nUID:\u{65e5}\u{672c}\r\nSUMMARY:x\r\n\
+END:VTODO\r\nEND:VCALENDAR\r\n";
+        let doc = Document::parse(ics).unwrap();
+        assert_eq!(doc.uid().as_deref(), Some("\u{65e5}\u{672c}"));
     }
 
     #[test]
