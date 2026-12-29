@@ -566,7 +566,19 @@ script that CI runs as its own job.
 collection. `tests/secret_service.rs` skips when run directly by `cargo test`;
 the integration script supplies its isolated D-Bus environment.
 
-`tests/live_caldav.rs` also works against any other throwaway collection:
+To run `tests/live_caldav.rs`:
+
+```sh
+REMINDERS_LIVE_SERVER_URL=https://dav.example.com \
+REMINDERS_LIVE_COLLECTION_PATH=/alice/tasks/ \
+REMINDERS_LIVE_USERNAME=alice \
+REMINDERS_LIVE_PASSWORD=secret \
+cargo test --test live_caldav -- --nocapture
+```
+
+It creates one reminder, exercises read, list, update, stale-ETag rejection on
+both update and delete, complete, and reopen, then deletes it. Point it at a
+collection you do not mind it writing to.
 
 Workflows and shell scripts are linted too:
 
@@ -580,18 +592,6 @@ scripts/harden-release-workflow.py --check
 actionlint runs without its shellcheck integration, because the `run:` blocks in
 `release.yml` come from the cargo-dist template and carry upstream style nits
 this project does not patch.
-
-```sh
-REMINDERS_LIVE_SERVER_URL=https://dav.example.com \
-REMINDERS_LIVE_COLLECTION_PATH=/alice/tasks/ \
-REMINDERS_LIVE_USERNAME=alice \
-REMINDERS_LIVE_PASSWORD=secret \
-cargo test --test live_caldav -- --nocapture
-```
-
-It creates one reminder, exercises read, list, update, stale-ETag rejection on
-both update and delete, complete, and reopen, then deletes it. Point it at a
-collection you do not mind it writing to.
 
 ### Releasing
 
@@ -615,7 +615,7 @@ dist generate && scripts/harden-release-workflow.py
 CI runs exactly that and then `git diff --exit-code`, so the check covers both
 halves and cannot claim "no drift" while quietly dropping the hardening.
 
-Four things are patched in, because **cargo-dist 0.32 cannot express them**:
+Four things are patched in, because **cargo-dist 0.34 cannot express them**:
 `github-custom-job-permissions` is only consumed for user-defined publish jobs
 (the template ignores it for `plan`, `host`, and the build jobs), there is no
 option for the root `permissions` block, and the install command used by `plan`

@@ -27,11 +27,11 @@
 set -euo pipefail
 
 # Keep in sync with `cargo-dist-version` in dist-workspace.toml.
-CARGO_DIST_VERSION="0.32.0"
+CARGO_DIST_VERSION="0.34.0"
 
-# From https://github.com/axodotdev/cargo-dist/releases/download/v0.32.0/sha256.sum
-SHA256_aarch64_unknown_linux_gnu="d29bcffeb3f8b0c517b4ce0dd2470926ed5cb0bb29d78c6bdd5f88d76ee14a6a"
-SHA256_x86_64_unknown_linux_gnu="eb52f9fae0d0506774e9f1801c1168f87fa2c87a45e2d64d3ae7c89401929946"
+# From https://github.com/axodotdev/cargo-dist/releases/download/v0.34.0/sha256.sum
+SHA256_aarch64_unknown_linux_gnu="58efb33edf01342875bfd0c3ce2befa9d73075579ca1b3e5dd75b98c88f92e83"
+SHA256_x86_64_unknown_linux_gnu="7fee44ff3ff71ed0064b32d4ec62fee6b58bd37c5887b12a86aedddc5af0c7b5"
 
 main() {
   local install_dir target expected archive workdir
